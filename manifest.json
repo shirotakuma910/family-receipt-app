@@ -1,0 +1,9 @@
+{
+  "name": "家族レシート家計簿",
+  "short_name": "レシート簿",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f5f7fa",
+  "theme_color": "#2563eb",
+  "icons": []
+}

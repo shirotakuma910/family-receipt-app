@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>家族レシート家計簿</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1>🧾 家族レシート家計簿</h1>
+    <button id="toggleSettingsBtn" class="icon-btn" type="button">⚙️</button>
+  </header>
+
+  <!-- 接続設定パネル（端末のlocalStorageに保存） -->
+  <section id="settingsPanel" class="card hidden">
+    <h2>接続設定</h2>
+    <label class="field">
+      <span>GAS ウェブアプリURL</span>
+      <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/.../exec" />
+    </label>
+    <label class="field">
+      <span>家族共通パスコード</span>
+      <input type="password" id="passcodeInput" placeholder="GASに設定した合言葉" />
+    </label>
+    <button id="saveSettingsBtn" class="btn primary full" type="button">設定を保存</button>
+  </section>
+
+  <!-- タブ切替 -->
+  <nav class="tabs">
+    <button class="tab active" data-tab="scanTab" type="button">レシート登録</button>
+    <button class="tab" data-tab="summaryTab" type="button">月別精算</button>
+  </nav>
+
+  <main>
+    <!-- タブ1: レシート撮影・振り分け -->
+    <section id="scanTab" class="tab-content active">
+      <div class="card">
+        <label class="upload-box">
+          <input type="file" id="receiptInput" accept="image/*" capture="environment" />
+          <span class="upload-label">📷 レシートを撮影 / 画像を選択</span>
+        </label>
+        <div id="statusMsg" class="status-msg hidden"></div>
+      </div>
+
+      <!-- 解析結果＆振り分けエリア -->
+      <div id="editorSection" class="card hidden">
+        <div class="meta-grid">
+          <label class="field">
+            <span>購入日</span>
+            <input type="date" id="receiptDate" />
+          </label>
+          <label class="field">
+            <span>店舗名</span>
+            <input type="text" id="storeName" />
+          </label>
+          <label class="field">
+            <span>レシート支払総額 (円)</span>
+            <input type="number" id="receiptTotal" />
+          </label>
+          <div class="field">
+            <span>支払った人</span>
+            <div class="payer-toggle">
+              <button type="button" class="toggle-btn active" data-payer="Aさん">Aさん</button>
+              <button type="button" class="toggle-btn" data-payer="Bさん">Bさん</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="items-header">
+          <h2>品目ごとの振り分け</h2>
+          <button id="allSplitBtn" class="btn small secondary" type="button">すべて折半にする</button>
+        </div>
+
+        <div id="itemsList" class="items-list"></div>
+
+        <button id="addItemBtn" class="btn small outline full" type="button">＋ 明細行を追加</button>
+
+        <div id="totalCheckBox" class="total-check">
+          <div>明細合計: <strong id="calcTotal">0</strong> 円</div>
+          <div id="diffBadge" class="badge">一致</div>
+        </div>
+
+        <button id="saveReceiptBtn" class="btn primary full large" type="button">この内容で保存する</button>
+      </div>
+    </section>
+
+    <!-- タブ2: 月別精算 -->
+    <section id="summaryTab" class="tab-content">
+      <div class="card">
+        <div class="summary-controls">
+          <input type="month" id="summaryMonth" />
+          <button id="loadSummaryBtn" class="btn primary" type="button">集計を読み込む</button>
+        </div>
+        <div id="summaryResult" class="summary-result hidden">
+          <div id="settlementBanner" class="settlement-banner"></div>
+          <table class="summary-table">
+            <thead>
+              <tr><th>項目</th><th>Aさん</th><th>Bさん</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>立て替え支払額</td><td id="sumPaidA">0 円</td><td id="sumPaidB">0 円</td></tr>
+              <tr><td>本来の負担額</td><td id="sumBurdenA">0 円</td><td id="sumBurdenB">0 円</td></tr>
+            </tbody>
+          </table>
+          <p class="meta-note">対象レシート枚数: <span id="sumCount">0</span> 枚</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="./app.js"></script>
+</body>
+</html>
