@@ -1,7 +1,7 @@
 // 状態管理
 const state = {
   fileUrl: '',
-  payer: 'Aさん',
+  payer: 'おけい',
   items: []
 };
 
@@ -158,9 +158,9 @@ document.getElementById('loadSummaryBtn').addEventListener('click', async () => 
 
     const banner = document.getElementById('settlementBanner');
     if (res.diffA > 0) {
-      banner.textContent = `精算: Bさん → Aさん へ ${res.diffA.toLocaleString()} 円`;
+      banner.textContent = `精算: みちゃん → おけい へ ${res.diffA.toLocaleString()} 円`;
     } else if (res.diffA < 0) {
-      banner.textContent = `精算: Aさん → Bさん へ ${Math.abs(res.diffA).toLocaleString()} 円`;
+      banner.textContent = `精算: おけい → みちゃん へ ${Math.abs(res.diffA).toLocaleString()} 円`;
     } else {
       banner.textContent = '精算: 差額なし（0円）';
     }
@@ -189,8 +189,8 @@ function renderItems() {
         <button type="button" class="del-btn" title="削除">✕</button>
       </div>
       <div class="share-toggle">
-        <button type="button" class="toggle-btn ${item.share === 'Aさん' ? 'active' : ''}" data-share="Aさん">Aさん</button>
-        <button type="button" class="toggle-btn ${item.share === 'Bさん' ? 'active' : ''}" data-share="Bさん">Bさん</button>
+        <button type="button" class="toggle-btn ${item.share === 'おけい' ? 'active' : ''}" data-share="おけい">おけい</button>
+        <button type="button" class="toggle-btn ${item.share === 'みちゃん' ? 'active' : ''}" data-share="みちゃん">みちゃん</button>
         <button type="button" class="toggle-btn ${item.share === '折半' ? 'active' : ''}" data-share="折半">折半</button>
       </div>
     `;
