@@ -89,7 +89,7 @@ document.getElementById('receiptInput').addEventListener('change', async (e) => 
 
     renderItems();
     editorSection.classList.remove('hidden');
-    showStatus(`解析完了！（本日の残り解析枠: ${res.remainingQuota}回）`);
+    showStatus('解析完了！');
   } catch (err) {
     showStatus('エラー: ' + err.message);
   } finally {
