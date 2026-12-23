@@ -34,7 +34,7 @@
   </nav>
 
   <main>
-    <!-- タブ1: レシート撮影・振り分け -->
+    <!-- タブ1: レシート撮影・手動入力・振り分け -->
     <section id="scanTab" class="tab-content active">
       <div class="card">
         <div class="upload-grid">
@@ -47,10 +47,11 @@
             <span class="upload-label">🖼️ 画像を選択</span>
           </label>
         </div>
+        <button id="manualEntryBtn" class="btn outline full manual-btn" type="button">✍️ 手動で入力する（ネット購入など）</button>
         <div id="statusMsg" class="status-msg hidden"></div>
       </div>
 
-      <!-- 解析結果＆振り分けエリア -->
+      <!-- 解析結果・手動入力＆振り分けエリア -->
       <div id="editorSection" class="card hidden">
         <div class="meta-grid">
           <label class="field">
@@ -58,12 +59,12 @@
             <input type="date" id="receiptDate" />
           </label>
           <label class="field">
-            <span>店舗名</span>
-            <input type="text" id="storeName" />
+            <span>店舗名・購入先</span>
+            <input type="text" id="storeName" placeholder="Amazon、楽天、スーパー名など" />
           </label>
           <label class="field">
-            <span>レシート支払総額 (円)</span>
-            <input type="number" id="receiptTotal" />
+            <span>支払総額 (円)</span>
+            <input type="number" id="receiptTotal" placeholder="自動計算 / 手動入力" />
           </label>
           <div class="field">
             <span>支払った人</span>
@@ -92,11 +93,11 @@
       </div>
     </section>
 
-    <!-- タブ2: 現在の清算 -->
+    <!-- タブ2: 現在の清算（折半分のみ） -->
     <section id="summaryTab" class="tab-content">
       <div class="card">
         <div class="summary-header">
-          <h2>現在の清算額</h2>
+          <h2>現在の清算額（折半分のみ）</h2>
           <button id="loadSummaryBtn" class="btn small secondary" type="button">再読み込み</button>
         </div>
 
