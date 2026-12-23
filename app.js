@@ -2,7 +2,9 @@
 const state = {
   fileUrl: '',
   payer: 'おけい',
-  items: []
+  items: [],
+  unsettledCount: 0,
+  diffA: 0
 };
 
 // DOM要素
@@ -17,7 +19,7 @@ const storeName = document.getElementById('storeName');
 const receiptTotal = document.getElementById('receiptTotal');
 const calcTotalEl = document.getElementById('calcTotal');
 const diffBadge = document.getElementById('diffBadge');
-const summaryMonth = document.getElementById('summaryMonth');
+const summaryStatus = document.getElementById('summaryStatus');
 
 // 初期化
 window.addEventListener('DOMContentLoaded', () => {
@@ -28,10 +30,6 @@ window.addEventListener('DOMContentLoaded', () => {
   if (!gasUrlInput.value || !passcodeInput.value) {
     settingsPanel.classList.remove('hidden');
   }
-
-  // 月別集計の初期値を今月に設定
-  const now = new Date();
-  summaryMonth.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 });
 
 // 設定パネル開閉・保存
@@ -46,13 +44,17 @@ document.getElementById('saveSettingsBtn').addEventListener('click', () => {
   alert('設定を保存しました。');
 });
 
-// タブ切替
+// タブ切替（「清算」タブを開いたときに自動読み込み）
 document.querySelectorAll('.tab').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
     document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
     btn.classList.add('active');
     document.getElementById(btn.dataset.tab).classList.add('active');
+
+    if (btn.dataset.tab === 'summaryTab' && localStorage.getItem('GAS_URL') && localStorage.getItem('APP_PASSCODE')) {
+      loadSummary();
+    }
   });
 });
 
@@ -65,8 +67,8 @@ document.querySelectorAll('[data-payer]').forEach(btn => {
   });
 });
 
-// レシート画像選択 → 圧縮 → GASへ送信
-document.getElementById('receiptInput').addEventListener('change', async (e) => {
+// レシート画像選択・撮影 → 圧縮 → GASへ送信
+async function handleReceiptChange(e) {
   const file = e.target.files[0];
   if (!file) return;
 
@@ -95,7 +97,10 @@ document.getElementById('receiptInput').addEventListener('change', async (e) => 
   } finally {
     e.target.value = '';
   }
-});
+}
+
+document.getElementById('cameraInput').addEventListener('change', handleReceiptChange);
+document.getElementById('fileInput').addEventListener('change', handleReceiptChange);
 
 // すべて折半にするボタン
 document.getElementById('allSplitBtn').addEventListener('click', () => {
@@ -139,38 +144,92 @@ document.getElementById('saveReceiptBtn').addEventListener('click', async () => 
   }
 });
 
-// 月別集計の読み込み
-document.getElementById('loadSummaryBtn').addEventListener('click', async () => {
-  const ym = summaryMonth.value;
-  if (!ym) return;
+// 現在の未清算分を読み込む
+document.getElementById('loadSummaryBtn').addEventListener('click', loadSummary);
 
-  const btn = document.getElementById('loadSummaryBtn');
-  btn.disabled = true;
-  btn.textContent = '集計中...';
+async function loadSummary() {
+  const loadBtn = document.getElementById('loadSummaryBtn');
+  const settleBtn = document.getElementById('settleBtn');
+  loadBtn.disabled = true;
+  loadBtn.textContent = '読込中...';
+  settleBtn.disabled = true;
+  summaryStatus.classList.add('hidden');
 
   try {
-    const res = await postToGas({ action: 'summary', yearMonth: ym });
+    const res = await postToGas({ action: 'summary' });
+    state.unsettledCount = res.receiptCount;
+    state.diffA = res.diffA;
+
     document.getElementById('sumPaidA').textContent = `${res.paidA.toLocaleString()} 円`;
     document.getElementById('sumPaidB').textContent = `${res.paidB.toLocaleString()} 円`;
-    document.getElementById('sumBurdenA').textContent = `${res.burdenA.toLocaleString()} 円`;
-    document.getElementById('sumBurdenB').textContent = `${res.burdenB.toLocaleString()} 円`;
     document.getElementById('sumCount').textContent = res.receiptCount;
+
+    const lastSettledRow = document.getElementById('lastSettledRow');
+    if (res.lastSettledAt) {
+      document.getElementById('lastSettledAt').textContent = res.lastSettledAt.slice(0, 16);
+      lastSettledRow.classList.remove('hidden');
+    } else {
+      lastSettledRow.classList.add('hidden');
+    }
 
     const banner = document.getElementById('settlementBanner');
     if (res.diffA > 0) {
-      banner.textContent = `精算: みちゃん → おけい へ ${res.diffA.toLocaleString()} 円`;
+      banner.textContent = `清算: みちゃん → おけい へ ${res.diffA.toLocaleString()} 円`;
+      banner.classList.remove('settled');
     } else if (res.diffA < 0) {
-      banner.textContent = `精算: おけい → みちゃん へ ${Math.abs(res.diffA).toLocaleString()} 円`;
+      banner.textContent = `清算: おけい → みちゃん へ ${Math.abs(res.diffA).toLocaleString()} 円`;
+      banner.classList.remove('settled');
     } else {
-      banner.textContent = '精算: 差額なし（0円）';
+      banner.textContent = '清算: 差額なし（0円）';
+      banner.classList.add('settled');
     }
 
     document.getElementById('summaryResult').classList.remove('hidden');
   } catch (err) {
-    alert('集計エラー: ' + err.message);
+    summaryStatus.textContent = 'エラー: ' + err.message;
+    summaryStatus.classList.remove('hidden');
   } finally {
-    btn.disabled = false;
-    btn.textContent = '集計を読み込む';
+    loadBtn.disabled = false;
+    loadBtn.textContent = '再読み込み';
+    settleBtn.disabled = state.unsettledCount === 0;
+  }
+}
+
+// 清算済みにしてリセット
+document.getElementById('settleBtn').addEventListener('click', async () => {
+  if (state.unsettledCount === 0) return;
+
+  let detailLine = '差額なし（0円）';
+  if (state.diffA > 0) {
+    detailLine = `みちゃん → おけい へ ${state.diffA.toLocaleString()} 円`;
+  } else if (state.diffA < 0) {
+    detailLine = `おけい → みちゃん へ ${Math.abs(state.diffA).toLocaleString()} 円`;
+  }
+
+  const ok = confirm(
+    `未清算のレシート（${state.unsettledCount}枚）を清算済みにしますか？\n` +
+    `対象清算額: ${detailLine}\n\n` +
+    `※押すと現在の清算額と立て替え支払額が0円にリセットされます。`
+  );
+  if (!ok) return;
+
+  const btn = document.getElementById('settleBtn');
+  btn.disabled = true;
+  btn.textContent = '清算処理中...';
+
+  try {
+    const res = await postToGas({ action: 'settle' });
+    if (res.settledCount > 0) {
+      alert(`${res.settledCount}枚のレシートを清算済みにしました！`);
+    } else {
+      alert('未清算のレシートはありませんでした。');
+    }
+    await loadSummary();
+  } catch (err) {
+    alert('清算エラー: ' + err.message);
+  } finally {
+    btn.textContent = '清算済みにする';
+    btn.disabled = state.unsettledCount === 0;
   }
 });
 
