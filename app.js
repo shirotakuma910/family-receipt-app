@@ -3,6 +3,8 @@ const state = {
   fileUrl: '',
   payer: 'おけい',
   items: [],
+  isManual: false,
+  totalManuallyEdited: false,
   unsettledCount: 0,
   diffA: 0
 };
@@ -84,6 +86,8 @@ async function handleReceiptChange(e) {
     });
 
     state.fileUrl = res.fileUrl;
+    state.isManual = false;
+    state.totalManuallyEdited = true;
     receiptDate.value = res.receipt.date;
     storeName.value = res.receipt.storeName;
     receiptTotal.value = res.receipt.totalAmount;
@@ -102,6 +106,22 @@ async function handleReceiptChange(e) {
 document.getElementById('cameraInput').addEventListener('change', handleReceiptChange);
 document.getElementById('fileInput').addEventListener('change', handleReceiptChange);
 
+// 手動入力モードを開始（レシート画像なし）
+document.getElementById('manualEntryBtn').addEventListener('click', () => {
+  state.fileUrl = '';
+  state.isManual = true;
+  state.totalManuallyEdited = false;
+  receiptDate.value = getTodayLocalDate();
+  storeName.value = '';
+  receiptTotal.value = '';
+  state.items = [{ name: '', amount: '', share: '折半' }];
+
+  renderItems();
+  editorSection.classList.remove('hidden');
+  showStatus('手動入力モードです（レシート画像なしで保存できます）');
+  editorSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
 // すべて折半にするボタン
 document.getElementById('allSplitBtn').addEventListener('click', () => {
   state.items.forEach(item => { item.share = '折半'; });
@@ -110,14 +130,30 @@ document.getElementById('allSplitBtn').addEventListener('click', () => {
 
 // 明細行を手動追加
 document.getElementById('addItemBtn').addEventListener('click', () => {
-  state.items.push({ name: '', amount: 0, share: '折半' });
+  state.items.push({ name: '', amount: '', share: '折半' });
   renderItems();
 });
 
-receiptTotal.addEventListener('input', updateTotalCheck);
+receiptTotal.addEventListener('input', () => {
+  state.totalManuallyEdited = true;
+  updateTotalCheck();
+});
 
 // スプレッドシートへ一括保存
 document.getElementById('saveReceiptBtn').addEventListener('click', async () => {
+  const validItems = state.items
+    .filter(item => String(item.name || '').trim() !== '' || (Number(item.amount) || 0) !== 0)
+    .map(item => ({
+      name: String(item.name || '').trim() || '不明な品目',
+      amount: Number(item.amount) || 0,
+      share: item.share || '折半'
+    }));
+
+  if (validItems.length === 0) {
+    alert('品目名または金額を1件以上入力してください。');
+    return;
+  }
+
   const btn = document.getElementById('saveReceiptBtn');
   btn.disabled = true;
   btn.textContent = '保存中...';
@@ -125,15 +161,19 @@ document.getElementById('saveReceiptBtn').addEventListener('click', async () => 
   try {
     await postToGas({
       action: 'save',
-      date: receiptDate.value,
-      storeName: storeName.value,
+      date: receiptDate.value || getTodayLocalDate(),
+      storeName: storeName.value.trim() || (state.isManual ? '手動入力' : ''),
       totalAmount: Number(receiptTotal.value) || 0,
       payer: state.payer,
       fileUrl: state.fileUrl,
-      items: state.items
+      items: validItems
     });
 
     alert('スプレッドシートに保存しました！');
+    state.fileUrl = '';
+    state.items = [];
+    state.isManual = false;
+    state.totalManuallyEdited = false;
     editorSection.classList.add('hidden');
     statusMsg.classList.add('hidden');
   } catch (err) {
@@ -240,11 +280,12 @@ function renderItems() {
   state.items.forEach((item, idx) => {
     const row = document.createElement('div');
     row.className = 'item-row';
+    const amountVal = item.amount === '' || item.amount === null || item.amount === undefined ? '' : item.amount;
 
     row.innerHTML = `
       <div class="item-top">
         <input type="text" class="item-name" value="${escapeHtml(item.name)}" placeholder="品目名" />
-        <input type="number" class="item-amount" value="${item.amount}" />
+        <input type="number" class="item-amount" value="${amountVal}" placeholder="金額" />
         <button type="button" class="del-btn" title="削除">✕</button>
       </div>
       <div class="share-toggle">
@@ -258,7 +299,7 @@ function renderItems() {
       state.items[idx].name = e.target.value;
     });
     row.querySelector('.item-amount').addEventListener('input', (e) => {
-      state.items[idx].amount = Number(e.target.value) || 0;
+      state.items[idx].amount = e.target.value === '' ? '' : Number(e.target.value);
       updateTotalCheck();
     });
     row.querySelector('.del-btn').addEventListener('click', () => {
@@ -281,6 +322,12 @@ function renderItems() {
 // 合計一致チェック
 function updateTotalCheck() {
   const sum = state.items.reduce((acc, item) => acc + (Number(item.amount) || 0), 0);
+
+  // 手動入力かつ総額を手で書き換えていない間は、明細合計を自動で支払総額へ反映
+  if (state.isManual && !state.totalManuallyEdited) {
+    receiptTotal.value = sum !== 0 ? sum : '';
+  }
+
   const target = Number(receiptTotal.value) || 0;
   const diff = sum - target;
 
@@ -346,6 +393,14 @@ function compressImage(file, maxEdge, quality) {
     };
     reader.readAsDataURL(file);
   });
+}
+
+function getTodayLocalDate() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
 function showStatus(text) {
