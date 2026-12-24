@@ -206,7 +206,13 @@ main { max-width: 640px; margin: 0 auto; padding: 12px; }
   border-bottom: 1px solid var(--border);
   text-align: right;
 }
-.summary-table th:first-child, .summary-table td:first-child { text-align: left; }
+..summary-table th, .summary-table td {
+  padding: 12px 6px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  white-space: nowrap;
+  font-size: 0.92rem;
+}
 
 .meta-row {
   display: flex;
